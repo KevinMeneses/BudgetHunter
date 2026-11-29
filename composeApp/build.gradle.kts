@@ -156,8 +156,9 @@ android {
         applicationId = "com.meneses.budgethunter"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.0"
+        // CI passes -PversionCode (one above the highest on Google Play): Play rejects a code it already has
+        versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 2
+        versionName = (findProperty("versionName") as String?) ?: "1.0.0"
 
         val instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testInstrumentationRunner = instrumentationRunner
@@ -179,10 +180,20 @@ android {
                 keyPassword = "android"
             }
         }
+        // The upload key, only in CI (play-internal.yml): without it the release build stays unsigned
+        System.getenv("RELEASE_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }?.let {
+            create("release") {
+                storeFile = file(it)
+                storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         getByName("release") {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

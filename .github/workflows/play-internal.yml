@@ -1,0 +1,191 @@
+name: Upload to Play internal testing
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Branch, tag or commit to build (empty = the branch selected in "Use workflow from")'
+        required: false
+        default: ''
+      version_code:
+        description: 'versionCode (empty = one above the highest on Google Play)'
+        required: false
+        default: ''
+      version_name:
+        description: 'versionName shown to testers (empty = the one in build.gradle.kts)'
+        required: false
+        default: ''
+      release_notes:
+        description: 'What is new, for the testers (optional, up to 500 characters)'
+        required: false
+        default: ''
+      release_notes_language:
+        description: 'Language of the notes: one of the store listing languages'
+        required: false
+        default: 'es-419'
+      status:
+        description: 'completed = testers get it now; draft = finish it in Play Console (needed while the app has never been published)'
+        type: choice
+        options: [completed, draft]
+        default: completed
+
+# Two runs at once would both take the same versionCode, and Play would reject the second
+concurrency:
+  group: play-internal
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  PACKAGE_NAME: com.meneses.budgethunter
+  AAB: composeApp/build/outputs/bundle/release/composeApp-release.aab
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check secrets
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          ALIAS: ${{ secrets.ALIAS }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SERVICE_ACCOUNT_JSON: ${{ secrets.SERVICE_ACCOUNT_JSON }}
+          BACKEND_URL_PROD: ${{ secrets.BACKEND_URL_PROD }}
+          REVENUECAT_ANDROID_API_KEY: ${{ secrets.REVENUECAT_ANDROID_API_KEY }}
+          GOOGLE_SERVER_CLIENT_ID: ${{ secrets.GOOGLE_SERVER_CLIENT_ID }}
+        run: |
+          missing=0
+          for name in SIGNING_KEY ALIAS KEY_STORE_PASSWORD KEY_PASSWORD SERVICE_ACCOUNT_JSON BACKEND_URL_PROD; do
+            if [ -z "${!name}" ]; then
+              echo "::error title=Missing secret::$name is not set (Settings > Secrets and variables > Actions)"
+              missing=1
+            fi
+          done
+          [ "$missing" = 0 ] || exit 1
+          # Built without them the app still works, but cannot sell premium or sign in with Google
+          [ -n "$REVENUECAT_ANDROID_API_KEY" ] || echo "::warning title=No RevenueCat key::REVENUECAT_ANDROID_API_KEY is not set: this build cannot sell premium"
+          [ -n "$GOOGLE_SERVER_CLIENT_ID" ] || echo "::warning title=No Google client id::GOOGLE_SERVER_CLIENT_ID is not set: Google sign in will not work"
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch || github.ref }}
+
+      - name: Setup local.properties
+        uses: ./.github/actions/setup-local-properties
+        with:
+          backend_url: ${{ secrets.BACKEND_URL_PROD }}
+          google_server_client_id: ${{ secrets.GOOGLE_SERVER_CLIENT_ID }}
+          revenuecat_android_api_key: ${{ secrets.REVENUECAT_ANDROID_API_KEY }}
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # Written to the runner's temp dir, which is wiped with the runner; never into the workspace
+      - name: Write upload key and service account
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SERVICE_ACCOUNT_JSON: ${{ secrets.SERVICE_ACCOUNT_JSON }}
+        run: |
+          echo "$SIGNING_KEY" | base64 --decode > "$RUNNER_TEMP/upload.keystore"
+          printf '%s' "$SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/service_account.json"
+          echo "RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/upload.keystore" >> "$GITHUB_ENV"
+          echo "SERVICE_ACCOUNT_PATH=$RUNNER_TEMP/service_account.json" >> "$GITHUB_ENV"
+
+      - name: Pick versionCode
+        id: version
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          if [ -n "$VERSION_CODE" ]; then
+            code="$VERSION_CODE"
+          else
+            pip install --quiet google-auth requests
+            code=$(python3 .github/scripts/play_next_version_code.py "$SERVICE_ACCOUNT_PATH" "$PACKAGE_NAME")
+          fi
+          if ! [[ "$code" =~ ^[0-9]+$ ]]; then
+            echo "::error::versionCode must be a number, got '$code'"
+            exit 1
+          fi
+          echo "versionCode: $code"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Unit tests
+        run: ./gradlew :composeApp:testDebugUnitTest
+
+      - name: Build signed release AAB
+        env:
+          RELEASE_KEY_ALIAS: ${{ secrets.ALIAS }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          args=(-PversionCode="${{ steps.version.outputs.code }}")
+          [ -z "$VERSION_NAME" ] || args+=(-PversionName="$VERSION_NAME")
+          ./gradlew :composeApp:bundleRelease "${args[@]}"
+
+      - name: Check AAB signature
+        env:
+          RELEASE_KEY_ALIAS: ${{ secrets.ALIAS }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+        run: |
+          # An unsigned bundle (signing config missing) would be rejected by Play after the whole build
+          jarsigner -verify "$AAB" | grep -q "jar verified" || { echo "::error::$AAB is not signed"; exit 1; }
+          expected=$(keytool -list -v -keystore "$RELEASE_KEYSTORE_PATH" -storepass "$RELEASE_KEYSTORE_PASSWORD" \
+            -alias "$RELEASE_KEY_ALIAS" | sed -n 's/.*SHA1: //p')
+          actual=$(keytool -printcert -jarfile "$AAB" | sed -n 's/.*SHA1: //p' | head -1)
+          echo "Upload key SHA-1: $expected"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::$AAB is signed with $actual, not the upload key ($expected)"
+            exit 1
+          fi
+
+      - name: Release notes
+        env:
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+          LANGUAGE: ${{ inputs.release_notes_language }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/whatsnew"
+          if [ -n "$RELEASE_NOTES" ]; then
+            printf '%s' "$RELEASE_NOTES" > "$RUNNER_TEMP/whatsnew/whatsnew-$LANGUAGE"
+            echo "WHATS_NEW_DIR=$RUNNER_TEMP/whatsnew" >> "$GITHUB_ENV"
+          fi
+
+      - name: Upload to Google Play (internal)
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJson: ${{ env.SERVICE_ACCOUNT_PATH }}
+          packageName: ${{ env.PACKAGE_NAME }}
+          releaseFiles: ${{ env.AAB }}
+          track: internal
+          status: ${{ inputs.status }}
+          mappingFile: composeApp/build/outputs/mapping/release/mapping.txt
+          whatsNewDirectory: ${{ env.WHATS_NEW_DIR }}
+
+      - name: Keep the AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: budgethunter-${{ steps.version.outputs.code }}-aab
+          path: |
+            ${{ env.AAB }}
+            composeApp/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Summary
+        run: |
+          {
+            echo "### Uploaded to internal testing"
+            echo "- versionCode: ${{ steps.version.outputs.code }}"
+            echo "- ref: $(git rev-parse --short HEAD) (${{ inputs.branch || github.ref_name }})"
+            echo "- status: ${{ inputs.status }}"
+          } >> "$GITHUB_STEP_SUMMARY"
