@@ -71,7 +71,6 @@ import budgethunter.composeapp.generated.resources.app_notifications_off_descrip
 import budgethunter.composeapp.generated.resources.app_notifications_off_explanation
 import budgethunter.composeapp.generated.resources.app_notifications_off_title
 import budgethunter.composeapp.generated.resources.app_version
-import budgethunter.composeapp.generated.resources.bank_may_repeat_movements
 import budgethunter.composeapp.generated.resources.bank_reads_nothing
 import budgethunter.composeapp.generated.resources.cancel
 import budgethunter.composeapp.generated.resources.change_password
@@ -453,8 +452,8 @@ object SettingsScreen {
     }
 
     /**
-     * A bank read automatically: a chip per channel it can be read from, and what its choice means
-     * when it reads nothing or may register a movement twice.
+     * A bank read automatically: a chip per channel it can be read from, and a warning when it
+     * reads nothing.
      */
     @OptIn(ExperimentalLayoutApi::class)
     @Composable
@@ -488,15 +487,10 @@ object SettingsScreen {
                         )
                     }
                 }
-                val warning = when {
-                    channels.isEmpty() -> stringResource(Res.string.bank_reads_nothing)
-                    // Nothing tells apart the same movement read twice
-                    channels.size > 1 -> stringResource(Res.string.bank_may_repeat_movements)
-                    else -> null
-                }
-                if (warning != null) {
+                // A movement told by several of its channels is registered once (RecentMovements)
+                if (channels.isEmpty()) {
                     Text(
-                        text = warning,
+                        text = stringResource(Res.string.bank_reads_nothing),
                         fontSize = 13.sp,
                         lineHeight = 18.sp,
                         color = AppColors.error

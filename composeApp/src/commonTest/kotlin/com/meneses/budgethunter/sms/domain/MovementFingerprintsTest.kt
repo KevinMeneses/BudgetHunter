@@ -98,6 +98,26 @@ class MovementFingerprintsTest {
         assertEquals("c3,a1", MovementFingerprints.remember(stored, "a1", capacity = 2))
     }
 
+    @Test
+    fun `the same movement told by any channel gives the same key`() {
+        assertEquals(
+            MovementFingerprints.ofMovement("bancolombia", payment),
+            MovementFingerprints.ofMovement(
+                "bancolombia",
+                payment.copy(description = "Compra en EXITO", date = "2026-11-21", budgetId = 9, id = 3)
+            )
+        )
+    }
+
+    @Test
+    fun `a movement of another bank, type or amount gives a different key`() {
+        val key = MovementFingerprints.ofMovement("bancolombia", payment)
+
+        assertNotEquals(key, MovementFingerprints.ofMovement("davivienda", payment))
+        assertNotEquals(key, MovementFingerprints.ofMovement("bancolombia", payment.copy(type = BudgetEntry.Type.INCOME)))
+        assertNotEquals(key, MovementFingerprints.ofMovement("bancolombia", payment.copy(amount = "130501.00")))
+    }
+
     private companion object {
         const val MESSAGE = "Alertas y Notificaciones. Bancolombia: Pagaste \$130,500.00 a EMPRESA DE ENERGIA desde " +
             "tu producto 1234 el 20/11/2026 21:14:58."

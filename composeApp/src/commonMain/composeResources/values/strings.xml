@@ -496,7 +496,6 @@
     <string name="add_bank_description">Automatically add the movements your bank tells you about by SMS, in its app or by email</string>
     <string name="remove_bank">Stop reading %1$s</string>
     <string name="bank_reads_nothing">Not read: pick at least one channel</string>
-    <string name="bank_may_repeat_movements">If it tells you about the same movement through several of these channels, it will be added once per channel</string>
     <string name="sms_permission_missing_title">SMS permission</string>
     <string name="sms_permission_missing_description">The permission to read your banks' SMS is missing. Tap to grant it</string>
 

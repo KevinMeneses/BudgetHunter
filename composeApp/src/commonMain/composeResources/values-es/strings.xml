@@ -496,7 +496,6 @@
     <string name="add_bank_description">Registra automáticamente los movimientos que te avisa tu banco por SMS, en su app o por correo</string>
     <string name="remove_bank">Dejar de leer %1$s</string>
     <string name="bank_reads_nothing">No se lee: elige al menos un canal</string>
-    <string name="bank_may_repeat_movements">Si te avisa un mismo movimiento por varios de estos canales, se registrará una vez por cada uno</string>
     <string name="sms_permission_missing_title">Permiso de SMS</string>
     <string name="sms_permission_missing_description">Falta el permiso para leer los SMS de tus bancos. Toca para darlo</string>
 
