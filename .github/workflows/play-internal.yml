@@ -109,7 +109,7 @@ jobs:
           if [ -n "$VERSION_CODE" ]; then
             code="$VERSION_CODE"
           else
-            pip install --quiet google-auth requests
+            pip install --quiet google-auth==2.38.0 requests==2.32.3
             code=$(python3 .github/scripts/play_next_version_code.py "$SERVICE_ACCOUNT_PATH" "$PACKAGE_NAME")
           fi
           if ! [[ "$code" =~ ^[0-9]+$ ]]; then
@@ -139,8 +139,9 @@ jobs:
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
         run: |
           # An unsigned bundle (signing config missing) would be rejected by Play after the whole build
-          jarsigner -verify "$AAB" | grep -q "jar verified" || { echo "::error::$AAB is not signed"; exit 1; }
-          expected=$(keytool -list -v -keystore "$RELEASE_KEYSTORE_PATH" -storepass "$RELEASE_KEYSTORE_PASSWORD" \
+          # Exactly this line: "jar verified, with signer errors" or an unsigned bundle fail
+          jarsigner -verify "$AAB" | grep -qx "jar verified." || { echo "::error::$AAB is not signed cleanly"; exit 1; }
+          expected=$(keytool -list -v -keystore "$RELEASE_KEYSTORE_PATH" -storepass:env RELEASE_KEYSTORE_PASSWORD \
             -alias "$RELEASE_KEY_ALIAS" | sed -n 's/.*SHA1: //p')
           actual=$(keytool -printcert -jarfile "$AAB" | sed -n 's/.*SHA1: //p' | head -1)
           echo "Upload key SHA-1: $expected"
@@ -156,6 +157,15 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/whatsnew"
           if [ -n "$RELEASE_NOTES" ]; then
+            # It names a file: a language code only (es-419, en-US), never a path
+            if ! [[ "$LANGUAGE" =~ ^[A-Za-z]{2,3}(-[A-Za-z0-9]+)*$ ]]; then
+              echo "::error::'$LANGUAGE' is not a language code like es-419 or en-US"
+              exit 1
+            fi
+            if [ "${#RELEASE_NOTES}" -gt 500 ]; then
+              echo "::error::The release notes have ${#RELEASE_NOTES} characters; Google Play takes up to 500"
+              exit 1
+            fi
             printf '%s' "$RELEASE_NOTES" > "$RUNNER_TEMP/whatsnew/whatsnew-$LANGUAGE"
             echo "WHATS_NEW_DIR=$RUNNER_TEMP/whatsnew" >> "$GITHUB_ENV"
           fi
@@ -182,10 +192,14 @@ jobs:
           retention-days: 30
 
       - name: Summary
+        env:
+          REF_NAME: ${{ inputs.branch || github.ref_name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          STATUS: ${{ inputs.status }}
         run: |
           {
             echo "### Uploaded to internal testing"
-            echo "- versionCode: ${{ steps.version.outputs.code }}"
-            echo "- ref: $(git rev-parse --short HEAD) (${{ inputs.branch || github.ref_name }})"
-            echo "- status: ${{ inputs.status }}"
+            echo "- versionCode: $VERSION_CODE"
+            echo "- ref: $(git rev-parse --short HEAD) ($REF_NAME)"
+            echo "- status: $STATUS"
           } >> "$GITHUB_STEP_SUMMARY"
