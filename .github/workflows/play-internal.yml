@@ -69,6 +69,23 @@ jobs:
           [ -n "$REVENUECAT_ANDROID_API_KEY" ] || echo "::warning title=No RevenueCat key::REVENUECAT_ANDROID_API_KEY is not set: this build cannot sell premium"
           [ -n "$GOOGLE_SERVER_CLIENT_ID" ] || echo "::warning title=No Google client id::GOOGLE_SERVER_CLIENT_ID is not set: Google sign in will not work"
 
+      # Before the build, so a bad input does not fail the run after it
+      - name: Check inputs
+        env:
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+          LANGUAGE: ${{ inputs.release_notes_language }}
+        run: |
+          [ -n "$RELEASE_NOTES" ] || exit 0
+          # It names a file: a language code only (es-419, en-US), never a path
+          if ! [[ "$LANGUAGE" =~ ^[A-Za-z]{2,3}(-[A-Za-z0-9]+)*$ ]]; then
+            echo "::error::'$LANGUAGE' is not a language code like es-419 or en-US"
+            exit 1
+          fi
+          if [ "${#RELEASE_NOTES}" -gt 500 ]; then
+            echo "::error::The release notes have ${#RELEASE_NOTES} characters; Google Play takes up to 500"
+            exit 1
+          fi
+
       - name: Checkout
         uses: actions/checkout@v4
         with:
@@ -157,15 +174,6 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/whatsnew"
           if [ -n "$RELEASE_NOTES" ]; then
-            # It names a file: a language code only (es-419, en-US), never a path
-            if ! [[ "$LANGUAGE" =~ ^[A-Za-z]{2,3}(-[A-Za-z0-9]+)*$ ]]; then
-              echo "::error::'$LANGUAGE' is not a language code like es-419 or en-US"
-              exit 1
-            fi
-            if [ "${#RELEASE_NOTES}" -gt 500 ]; then
-              echo "::error::The release notes have ${#RELEASE_NOTES} characters; Google Play takes up to 500"
-              exit 1
-            fi
             printf '%s' "$RELEASE_NOTES" > "$RUNNER_TEMP/whatsnew/whatsnew-$LANGUAGE"
             echo "WHATS_NEW_DIR=$RUNNER_TEMP/whatsnew" >> "$GITHUB_ENV"
           fi
