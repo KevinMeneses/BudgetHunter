@@ -57,8 +57,10 @@ anterior.
 
 - [ ] **Formularios de Play:** *Permissions Declaration Form* para los permisos de SMS (gestión de dinero
       por SMS) y *Data safety*, alineado con la política de privacidad.
-- [ ] **Backend en producción:** política de privacidad (`/privacidad`) y borrado de cuenta web
-      (`/eliminar-cuenta`), desplegados antes de poner la URL en la ficha de Play.
+- [x] **Backend en producción:** política de privacidad (`/privacidad`) y borrado de cuenta web
+      (`/eliminar-cuenta`), desplegados antes de poner la URL en la ficha de Play. Ya están desplegados
+      (comprobado el 2026-11-30: las dos responden 200). Falta poner la URL de la política en la
+      ficha de Play.
 - [ ] **Clave de Gemini de pago** (la gratuita puede usar las imágenes de los recibos).
 - [ ] **Backups diarios de la base de datos** (`pg_dump` cifrado a Spaces, unos 14 días de retención) y
       la frase correspondiente en la política de privacidad.
