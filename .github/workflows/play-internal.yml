@@ -107,6 +107,10 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # Before the upload key and the service account are written: test code never sees them
+      - name: Unit tests
+        run: ./gradlew :composeApp:testDebugUnitTest
+
       # Written to the runner's temp dir, which is wiped with the runner; never into the workspace
       - name: Write upload key and service account
         env:
@@ -135,9 +139,6 @@ jobs:
           fi
           echo "versionCode: $code"
           echo "code=$code" >> "$GITHUB_OUTPUT"
-
-      - name: Unit tests
-        run: ./gradlew :composeApp:testDebugUnitTest
 
       - name: Build signed release AAB
         env:
@@ -179,7 +180,8 @@ jobs:
           fi
 
       - name: Upload to Google Play (internal)
-        uses: r0adkll/upload-google-play@v1
+        # Pinned to a commit (v1.1.5): it is handed the service account
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5
         with:
           serviceAccountJson: ${{ env.SERVICE_ACCOUNT_PATH }}
           packageName: ${{ env.PACKAGE_NAME }}
