@@ -11,6 +11,7 @@ import com.meneses.budgethunter.sms.data.RegisteredMovements
 import com.meneses.budgethunter.sms.data.SmsMapper
 import com.meneses.budgethunter.sms.domain.BankEmail
 import com.meneses.budgethunter.sms.domain.BankNotification
+import com.meneses.budgethunter.sms.domain.RecentMovements
 import com.meneses.budgethunter.sms.domain.SmsParseResult
 import com.meneses.budgethunter.sms.domain.SupportedBanks
 import io.mockk.coEvery
@@ -37,13 +38,15 @@ class RegisterSmsEntryUseCaseTest {
     // Stands for the preferences file, which outlives the process
     private val preferencesFile = InMemoryPreferencesDataStore()
 
+    private var clock = 0L
+
     private val registerSmsEntry = newRegisterSmsEntry()
 
     /** A new one over the same file is what a new process gets. */
-    private fun newRegisterSmsEntry() = RegisterSmsEntryUseCase(
+    private fun newRegisterSmsEntry(now: () -> Long = { clock }) = RegisterSmsEntryUseCase(
         smsMapper = SmsMapper(preferencesManager, budgetLocalDataSource, stringResourceProvider),
         budgetEntryRepository = budgetEntryRepository,
-        registeredMovements = RegisteredMovements(preferencesFile)
+        registeredMovements = RegisteredMovements(preferencesFile, now)
     )
 
     private fun givenDefaultBudget(id: Int = 7) {
@@ -55,7 +58,7 @@ class RegisterSmsEntryUseCaseTest {
 
     private suspend fun assertRegistered(message: String, amount: String, type: BudgetEntry.Type) {
         val stored = slot<BudgetEntry>()
-        coEvery { budgetEntryRepository.create(capture(stored)) } returns Unit
+        coEvery { budgetEntryRepository.createLocally(capture(stored)) } returns Unit
 
         val result = register(message)
 
@@ -144,7 +147,7 @@ class RegisterSmsEntryUseCaseTest {
         val result = register("Bancolombia: Felicitaciones, tienes un cupo preaprobado de $5.000.000. Solicitalo ya en la app.")
 
         assertEquals(SmsParseResult.Ignored, result)
-        coVerify(exactly = 0) { budgetEntryRepository.create(any()) }
+        coVerify(exactly = 0) { budgetEntryRepository.createLocally(any()) }
     }
 
     @Test
@@ -154,7 +157,7 @@ class RegisterSmsEntryUseCaseTest {
         val result = register("Bancolombia: Se realizo una operacion por $75.000 en tu cuenta de ahorros.")
 
         assertEquals(SmsParseResult.Unrecognized, result)
-        coVerify(exactly = 0) { budgetEntryRepository.create(any()) }
+        coVerify(exactly = 0) { budgetEntryRepository.createLocally(any()) }
     }
 
     @Test
@@ -164,7 +167,7 @@ class RegisterSmsEntryUseCaseTest {
         val result = register("Bancolombia: Compraste $25.000 en EXITO con tu T.Deb *1234.")
 
         assertEquals(SmsParseResult.NoDefaultBudget, result)
-        coVerify(exactly = 0) { budgetEntryRepository.create(any()) }
+        coVerify(exactly = 0) { budgetEntryRepository.createLocally(any()) }
     }
 
     @Test
@@ -174,14 +177,14 @@ class RegisterSmsEntryUseCaseTest {
         val result = registerSmsEntry("Bancolombia: Compraste $25.000 en EXITO.", emptyList())
 
         assertEquals(SmsParseResult.Ignored, result)
-        coVerify(exactly = 0) { budgetEntryRepository.create(any()) }
+        coVerify(exactly = 0) { budgetEntryRepository.createLocally(any()) }
     }
 
     @Test
     fun `registers a Nu notification described by its text after the bank name`() = runTest {
         givenDefaultBudget()
         val stored = slot<BudgetEntry>()
-        coEvery { budgetEntryRepository.create(capture(stored)) } returns Unit
+        coEvery { budgetEntryRepository.createLocally(capture(stored)) } returns Unit
 
         val result = registerSmsEntry.registerNotification(
             BankNotification(
@@ -208,7 +211,7 @@ class RegisterSmsEntryUseCaseTest {
         )
 
         assertIs<SmsParseResult.Unrecognized>(result)
-        coVerify(exactly = 0) { budgetEntryRepository.create(any()) }
+        coVerify(exactly = 0) { budgetEntryRepository.createLocally(any()) }
     }
 
     @Test
@@ -234,10 +237,14 @@ class RegisterSmsEntryUseCaseTest {
         )
     }
 
-    private fun bancolombiaEmail(time: String = "21:14:58", receivedAt: Long = RECEIVED_AT) = BankEmail.fromNotification(
+    private fun bancolombiaEmail(
+        time: String = "21:14:58",
+        receivedAt: Long = RECEIVED_AT,
+        amount: String = "130,500.00"
+    ) = BankEmail.fromNotification(
         title = "alertasynotificaciones",
         text = "Alertas y Notificaciones",
-        bigText = "Alertas y Notificaciones\n \nBancolombia: Pagaste \$130,500.00 a EMPRESA DE ENERGIA desde tu " +
+        bigText = "Alertas y Notificaciones\n \nBancolombia: Pagaste \$$amount a EMPRESA DE ENERGIA desde tu " +
             "producto 1234 el 20/11/2026 $time. ¿Dudas? Llamanos al 6045109095. Estamos cerca\n" +
             "Por tu seguridad, desde Bancolombia nunca te solicitaremos tus datos personales, como usuario y clave; " +
             "ni tus datos bancarios, como números de tarjetas de crédito, códigos de seguridad y plazos.",
@@ -373,8 +380,7 @@ class RegisterSmsEntryUseCaseTest {
         registerSmsEntry.registerNotification(nuTransfer, SupportedBanks.NU)
         registerSmsEntry.registerNotification(nuTransfer, SupportedBanks.NU)
 
-        coVerify(exactly = 2) { budgetEntryRepository.create(any()) }
-        coVerify(exactly = 0) { budgetEntryRepository.createLocally(any()) }
+        coVerify(exactly = 2) { budgetEntryRepository.createLocally(any()) }
     }
 
     @Test
@@ -387,6 +393,17 @@ class RegisterSmsEntryUseCaseTest {
 
         assertIs<SmsParseResult.Success>(result)
         assertEquals(SmsParseResult.Ignored, again)
+    }
+
+    @Test
+    fun `an SMS stored but not pushed still counts as registered`() = runTest {
+        givenDefaultBudget()
+        coEvery { budgetEntryRepository.pushPending(any()) } throws IllegalStateException("no connection")
+
+        val result = register(bancolombiaSms())
+
+        assertIs<SmsParseResult.Success>(result)
+        coVerify(exactly = 1) { budgetEntryRepository.createLocally(any()) }
     }
 
     @Test
@@ -412,6 +429,197 @@ class RegisterSmsEntryUseCaseTest {
 
         assertIs<SmsParseResult.Success>(second)
         coVerify(exactly = 2) { budgetEntryRepository.createLocally(any()) }
+    }
+
+    private fun bancolombiaSms(amount: String = "130.500,00") =
+        "Bancolombia: Compraste COP$amount en EXITO CALLE 80 con tu T.Deb *1234, el 20/11/2026 a las 21:14. " +
+            "Si tienes dudas, encuentranos aqui: 6045109095. Estamos cerca."
+
+    private fun bancolombiaApp(amount: String = "130.500,00") = BankNotification(
+        title = "Bancolombia",
+        text = "Compraste COP$amount en EXITO CALLE 80 con tu T.Deb *1234"
+    )
+
+    private suspend fun smsPurchase(amount: String = "130.500,00") = register(bancolombiaSms(amount))
+
+    private suspend fun emailPurchase(
+        amount: String = "130,500.00",
+        receivedAt: Long = RECEIVED_AT,
+        useCase: RegisterSmsEntryUseCase = registerSmsEntry
+    ) = useCase.registerEmail(bancolombiaEmail(receivedAt = receivedAt, amount = amount), SupportedBanks.BANCOLOMBIA)
+
+    private suspend fun appPurchase(amount: String = "130.500,00", identity: String? = null) =
+        registerSmsEntry.registerNotification(bancolombiaApp(amount), SupportedBanks.BANCOLOMBIA, identity)
+
+    @Test
+    fun `an email of a movement the SMS already told is ignored`() = runTest {
+        givenDefaultBudget()
+
+        val sms = smsPurchase()
+        val email = emailPurchase()
+
+        assertIs<SmsParseResult.Success>(sms)
+        assertEquals(SmsParseResult.Ignored, email)
+        coVerify(exactly = 1) { budgetEntryRepository.createLocally(any()) }
+        coVerify(exactly = 1) { budgetEntryRepository.pushPending(any()) }
+    }
+
+    @Test
+    fun `an SMS of a movement the email already told is ignored`() = runTest {
+        givenDefaultBudget()
+
+        val email = emailPurchase()
+        val sms = smsPurchase()
+
+        assertIs<SmsParseResult.Success>(email)
+        assertEquals(SmsParseResult.Ignored, sms)
+        coVerify(exactly = 1) { budgetEntryRepository.createLocally(any()) }
+    }
+
+    @Test
+    fun `an SMS of a movement the bank app already told is ignored`() = runTest {
+        givenDefaultBudget()
+
+        val app = appPurchase()
+        val sms = smsPurchase()
+
+        assertIs<SmsParseResult.Success>(app)
+        assertEquals(SmsParseResult.Ignored, sms)
+        coVerify(exactly = 1) { budgetEntryRepository.createLocally(any()) }
+    }
+
+    @Test
+    fun `a bank app notification of a movement the SMS already told is ignored`() = runTest {
+        givenDefaultBudget()
+
+        smsPurchase()
+        val app = appPurchase(identity = "bancolombia-key|1795227302131")
+
+        assertEquals(SmsParseResult.Ignored, app)
+        coVerify(exactly = 1) { budgetEntryRepository.createLocally(any()) }
+    }
+
+    @Test
+    fun `the three channels telling one movement register it once`() = runTest {
+        givenDefaultBudget()
+
+        val results = listOf(smsPurchase(), appPurchase(), emailPurchase())
+
+        assertIs<SmsParseResult.Success>(results[0])
+        assertEquals(listOf(SmsParseResult.Ignored, SmsParseResult.Ignored), results.drop(1))
+        coVerify(exactly = 1) { budgetEntryRepository.createLocally(any()) }
+    }
+
+    @Test
+    fun `two equal purchases told by SMS and then by email are registered twice and not four times`() = runTest {
+        givenDefaultBudget()
+
+        val smsResults = listOf(smsPurchase(), smsPurchase())
+        val emailResults = listOf(emailPurchase(), emailPurchase(receivedAt = RECEIVED_AT + 1_000))
+
+        assertEquals(listOf(true, true), smsResults.map { it is SmsParseResult.Success })
+        assertEquals(listOf(SmsParseResult.Ignored, SmsParseResult.Ignored), emailResults)
+        coVerify(exactly = 2) { budgetEntryRepository.createLocally(any()) }
+    }
+
+    @Test
+    fun `a third email of the same amount is a new movement`() = runTest {
+        givenDefaultBudget()
+        smsPurchase()
+        smsPurchase()
+        emailPurchase()
+        emailPurchase(receivedAt = RECEIVED_AT + 1_000)
+
+        val third = emailPurchase(receivedAt = RECEIVED_AT + 2_000)
+
+        assertIs<SmsParseResult.Success>(third)
+        coVerify(exactly = 3) { budgetEntryRepository.createLocally(any()) }
+    }
+
+    @Test
+    fun `the same amount told twice by the SMS is two movements`() = runTest {
+        givenDefaultBudget()
+
+        smsPurchase()
+        val second = smsPurchase()
+
+        assertIs<SmsParseResult.Success>(second)
+        coVerify(exactly = 2) { budgetEntryRepository.createLocally(any()) }
+    }
+
+    @Test
+    fun `channels telling different amounts register both`() = runTest {
+        givenDefaultBudget()
+
+        val sms = smsPurchase(amount = "130.500,00")
+        val email = emailPurchase(amount = "99,900.00")
+        val app = appPurchase(amount = "45.000,00")
+
+        assertIs<SmsParseResult.Success>(sms)
+        assertIs<SmsParseResult.Success>(email)
+        assertIs<SmsParseResult.Success>(app)
+        coVerify(exactly = 3) { budgetEntryRepository.createLocally(any()) }
+    }
+
+    @Test
+    fun `an email past the window after the SMS is a new movement`() = runTest {
+        givenDefaultBudget()
+        clock = 1_000_000L
+        smsPurchase()
+        clock += RecentMovements.WINDOW_MILLIS + 1
+
+        val email = emailPurchase()
+
+        assertIs<SmsParseResult.Success>(email)
+        coVerify(exactly = 2) { budgetEntryRepository.createLocally(any()) }
+    }
+
+    @Test
+    fun `an email exactly at the end of the window after the SMS is still the same movement`() = runTest {
+        givenDefaultBudget()
+        clock = 1_000_000L
+        smsPurchase()
+        clock += RecentMovements.WINDOW_MILLIS
+
+        val email = emailPurchase()
+
+        assertEquals(SmsParseResult.Ignored, email)
+        coVerify(exactly = 1) { budgetEntryRepository.createLocally(any()) }
+    }
+
+    @Test
+    fun `a movement told by another channel is still ignored after the process restarted`() = runTest {
+        givenDefaultBudget()
+        smsPurchase()
+
+        val email = emailPurchase(useCase = newRegisterSmsEntry())
+
+        assertEquals(SmsParseResult.Ignored, email)
+        coVerify(exactly = 1) { budgetEntryRepository.createLocally(any()) }
+    }
+
+    @Test
+    fun `an email ignored for the SMS stays ignored when it is posted again`() = runTest {
+        givenDefaultBudget()
+        smsPurchase()
+        emailPurchase()
+
+        val repeated = emailPurchase()
+
+        assertEquals(SmsParseResult.Ignored, repeated)
+        coVerify(exactly = 1) { budgetEntryRepository.createLocally(any()) }
+    }
+
+    @Test
+    fun `an SMS is stored locally before it is pushed`() = runTest {
+        givenDefaultBudget()
+
+        smsPurchase()
+
+        coVerifyOrder {
+            budgetEntryRepository.createLocally(any())
+            budgetEntryRepository.pushPending(7)
+        }
     }
 
     private companion object {

@@ -227,8 +227,13 @@ Type-safe navigation using Navigation Compose with serializable route objects. M
   (`PreferencesManager.getBankChannels`); the selection (`selectedBankIds`) is on the account, and so is
   `smsReadingEnabled`, which now only follows the channels (SMS in use) and decides nothing. The first
   `getBankChannels` after updating turns the old switches into channels (`BankChannels.migrate`), so nothing starts
-  or stops being read. A bank read from two channels shows, under it, that a movement reported by both is added
-  twice: there is no deduplication.
+  or stops being read. A movement reported by several of a bank's channels is registered once, by whichever
+  arrives first (`RecentMovements`, kept by `RegisteredMovements` under the same lock as the repost fingerprints):
+  the channels share nothing but bank + type + amount (`MovementFingerprints.ofMovement`, hashed), so a report joins
+  the oldest movement with that key read in the last 15 min (`WINDOW_MILLIS`) that its channel has not reported yet
+  (two equal SMS purchases plus their two emails = 2 entries); a copy is `Ignored`, silent. The SMS path stores with
+  `createLocally` + `pushPending` like the other channels. Known loss: two different movements of the same kind and
+  amount told by different channels within the window become one.
 - Banks that notify in their app instead of by SMS (BBVA, Nequi, Nu: `SupportedBanks.NOTIFICATION_BANKS`, matched by
   package name) are read by `BankNotificationListenerService` while their APP channel is on. `getBankConfigById`
   keeps returning SMS banks only. A bank is read from its app when its config has `appPackages`: notification-only
@@ -278,7 +283,7 @@ Type-safe navigation using Navigation Compose with serializable route objects. M
   movement, while two emails that read alike but arrived apart are two; two email apps showing different snippets or
   times of an email register it twice. A bank app notification is told by its key + `when` only
   (`registerNotification`'s `identity`; equal transfers are real: "te envió 1000"), and one without `when` is not
-  remembered on disk. This is not the SMS + email deduplication above: those texts differ.
+  remembered on disk. That is the repost check; the one across channels (above) runs after it.
 - iOS cannot read SMS: a Shortcuts automation (trigger "Mensaje") passes the text to the App Intent
   `RegisterExpenseFromMessageIntent` (iosApp/, also an App Shortcut), which calls
   `SmsShortcutEntryPoint` (iosMain) -> `RegisterSmsFromShortcutUseCase` and answers with a dialog.

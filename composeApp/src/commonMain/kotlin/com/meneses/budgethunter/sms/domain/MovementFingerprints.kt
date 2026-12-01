@@ -44,6 +44,14 @@ object MovementFingerprints {
     fun ofAppNotification(identity: String): String = hash("app|$identity")
 
     /**
+     * A movement by the only things every channel that tells about it agrees on: its bank, its
+     * kind and its amount ([RecentMovements]). Not unique at all, so it only matters within a
+     * short window, next to the channel that told about it.
+     */
+    fun ofMovement(bankId: String, entry: BudgetEntry): String =
+        hash(listOf("movement", bankId, entry.type.name, entry.amount).joinToString("|"))
+
+    /**
      * The [stored] fingerprints with [fingerprint] added, the oldest dropped past [capacity], or
      * null when it is already among them.
      */
