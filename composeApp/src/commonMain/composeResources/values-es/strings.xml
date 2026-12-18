@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- App Info -->
-    <string name="app_name">Cazador de Presupuestos</string>
-    <string name="budget_hunter">Cazador de presupuesto</string>
-    <string name="app_version">Cazador de Presupuestos v1.0.0</string>
+    <string name="app_name">Budget Hunter</string>
+    <string name="budget_hunter">Budget Hunter</string>
+    <string name="app_version">Budget Hunter v1.0.0</string>
     <string name="app_description">Una aplicación para gestionar tus presupuestos de manera inteligente</string>
     
     <!-- Basic Actions -->
@@ -216,7 +216,7 @@
     <string name="sign_up">Registrarse</string>
     <string name="email">Correo electrónico</string>
     <string name="password">Contraseña</string>
-    <string name="welcome_to_budget_hunter">Bienvenido a BudgetHunter</string>
+    <string name="welcome_to_budget_hunter">Bienvenido a Budget Hunter</string>
     <string name="create_account">Crear Cuenta</string>
     <string name="hide_password">Ocultar contraseña</string>
     <string name="show_password">Mostrar contraseña</string>
@@ -501,7 +501,7 @@
     <string name="sms_permission_missing_description">Falta el permiso para leer los SMS de tus bancos. Toca para darlo</string>
 
     <!-- Premium (paywall) -->
-    <string name="premium_title">BudgetHunter Premium</string>
+    <string name="premium_title">Budget Hunter Premium</string>
     <string name="premium_subtitle">Lee todos tus recibos con IA y apoya lo que viene</string>
     <string name="premium_settings_subtitle">Tu plan y tus escaneos de recibos</string>
     <plurals name="receipt_scans_left">

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- App Info -->
-    <string name="app_name">BudgetHunter</string>
-    <string name="budget_hunter">BudgetHunter</string>
-    <string name="app_version">BudgetHunter v1.0.0</string>
+    <string name="app_name">Budget Hunter</string>
+    <string name="budget_hunter">Budget Hunter</string>
+    <string name="app_version">Budget Hunter v1.0.0</string>
     <string name="app_description">An app to manage your budgets the smart way</string>
     
     <!-- Basic Actions -->
@@ -216,7 +216,7 @@
     <string name="sign_up">Sign up</string>
     <string name="email">Email</string>
     <string name="password">Password</string>
-    <string name="welcome_to_budget_hunter">Welcome to BudgetHunter</string>
+    <string name="welcome_to_budget_hunter">Welcome to Budget Hunter</string>
     <string name="create_account">Create account</string>
     <string name="hide_password">Hide password</string>
     <string name="show_password">Show password</string>
@@ -501,7 +501,7 @@
     <string name="sms_permission_missing_description">The permission to read your banks' SMS is missing. Tap to grant it</string>
 
     <!-- Premium (paywall) -->
-    <string name="premium_title">BudgetHunter Premium</string>
+    <string name="premium_title">Budget Hunter Premium</string>
     <string name="premium_subtitle">Read all your receipts with AI and support what comes next</string>
     <string name="premium_settings_subtitle">Your plan and your receipt scans</string>
     <plurals name="receipt_scans_left">
