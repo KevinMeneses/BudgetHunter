@@ -130,6 +130,10 @@
     <string name="sms_reading">SMS reading</string>
     <string name="sms_permission_required">Permission to read SMS is required</string>
     <string name="sms_permission_explanation">This feature reads bank messages to create budget entries automatically</string>
+    <string name="sms_disclosure_title">Reading your bank SMS</string>
+    <string name="sms_disclosure_explanation">Budget Hunter will check the SMS you receive to find the ones from the banks you add with the SMS channel, and register the movements they report (amount, type and the message's first sentence) as entries in your default budget. Every other SMS is discarded without being stored or sent anywhere.\n\nThe entries are kept on this device and, if you are signed in, synced to your account so you can see them on your other devices. None of it is sold or shared with third parties.\n\nOn the next screen Android asks you to allow SMS.</string>
+    <string name="sms_disclosure_continue">Continue</string>
+    <string name="sms_disclosure_not_now">Not now</string>
     <string name="transaction_detected">Transaction detected</string>
     <string name="transaction_detected_message">A transaction for %1$s was detected</string>
     <string name="ignore_transaction">Ignore</string>

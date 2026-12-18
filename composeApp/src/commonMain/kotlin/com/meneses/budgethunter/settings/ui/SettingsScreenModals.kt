@@ -121,7 +121,9 @@ fun ManualPermissionDialog(
     onDismiss: () -> Unit,
     onOpenSettings: () -> Unit,
     title: String = stringResource(Res.string.sms_permission_required),
-    explanation: String = stringResource(Res.string.sms_permission_explanation)
+    explanation: String = stringResource(Res.string.sms_permission_explanation),
+    confirmText: String = stringResource(Res.string.settings),
+    dismissText: String = stringResource(Res.string.cancel)
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -153,12 +155,12 @@ fun ManualPermissionDialog(
         },
         confirmButton = {
             TextButton(onClick = onOpenSettings) {
-                Text(stringResource(Res.string.settings))
+                Text(confirmText)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.cancel))
+                Text(dismissText)
             }
         },
         properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = true)

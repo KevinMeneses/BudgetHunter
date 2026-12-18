@@ -31,21 +31,14 @@ actual class PermissionsManager(private val context: Context) {
         return launcherDelegate?.shouldShowSMSPermissionRationale() ?: false
     }
 
-    actual fun hasSmsPermission(): Boolean {
-        val receiveSmsGranted = ContextCompat
-            .checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) ==
-            PackageManager.PERMISSION_GRANTED
-
-        val readSmsGranted = ContextCompat
-            .checkSelfPermission(context, Manifest.permission.READ_SMS) ==
-            PackageManager.PERMISSION_GRANTED
-
-        return receiveSmsGranted && readSmsGranted
-    }
+    /** Only RECEIVE_SMS: movements arrive through the receiver, the inbox is never read. */
+    actual fun hasSmsPermission(): Boolean = ContextCompat
+        .checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) ==
+        PackageManager.PERMISSION_GRANTED
 
     actual fun requestSmsPermissions(callback: (granted: Boolean) -> Unit) {
         permissionResultCallback = callback
-        val permissions = mutableListOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS)
+        val permissions = mutableListOf(Manifest.permission.RECEIVE_SMS)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             permissions.add(Manifest.permission.POST_NOTIFICATIONS)
         }

@@ -102,6 +102,10 @@ import budgethunter.composeapp.generated.resources.privacy_policy_settings_subti
 import budgethunter.composeapp.generated.resources.privacy_policy_settings_title
 import com.meneses.budgethunter.auth.ui.openPrivacyPolicy
 import budgethunter.composeapp.generated.resources.signed_in
+import budgethunter.composeapp.generated.resources.sms_disclosure_continue
+import budgethunter.composeapp.generated.resources.sms_disclosure_explanation
+import budgethunter.composeapp.generated.resources.sms_disclosure_not_now
+import budgethunter.composeapp.generated.resources.sms_disclosure_title
 import budgethunter.composeapp.generated.resources.sms_permission_missing_description
 import budgethunter.composeapp.generated.resources.sms_permission_missing_title
 import budgethunter.composeapp.generated.resources.sms_shortcut_settings_description
@@ -299,6 +303,17 @@ object SettingsScreen {
                 onSave = { current, new ->
                     onIntent(SettingsIntent.SavePassword(current, new))
                 }
+            )
+        }
+
+        if (uiState.isSmsDisclosureVisible) {
+            ManualPermissionDialog(
+                title = stringResource(Res.string.sms_disclosure_title),
+                explanation = stringResource(Res.string.sms_disclosure_explanation),
+                confirmText = stringResource(Res.string.sms_disclosure_continue),
+                dismissText = stringResource(Res.string.sms_disclosure_not_now),
+                onDismiss = { onIntent(SettingsIntent.HideSmsDisclosure) },
+                onOpenSettings = { onIntent(SettingsIntent.AcceptSmsDisclosure) }
             )
         }
 
