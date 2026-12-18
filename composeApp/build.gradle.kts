@@ -192,7 +192,15 @@ android {
     }
 
     buildTypes {
+        // Installed beside the Play build (different package and name), so one phone can have both: Play
+        // cannot install over a debug build signed with another key. Google sign in needs its own Android
+        // OAuth client in Google Cloud for com.meneses.budgethunter.debug with the debug SHA-1.
+        getByName("debug") {
+            applicationIdSuffix = ".debug"
+            manifestPlaceholders["appLabel"] = "Budget Hunter Debug"
+        }
         getByName("release") {
+            manifestPlaceholders["appLabel"] = "Budget Hunter"
             signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = true
             isShrinkResources = true

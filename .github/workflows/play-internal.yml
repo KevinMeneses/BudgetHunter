@@ -87,7 +87,7 @@ jobs:
           fi
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ inputs.branch || github.ref }}
 
@@ -99,13 +99,13 @@ jobs:
           revenuecat_android_api_key: ${{ secrets.REVENUECAT_ANDROID_API_KEY }}
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'zulu'
           java-version: '17'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
 
       # Before the upload key and the service account are written: test code never sees them
       - name: Unit tests
@@ -186,13 +186,13 @@ jobs:
           serviceAccountJson: ${{ env.SERVICE_ACCOUNT_PATH }}
           packageName: ${{ env.PACKAGE_NAME }}
           releaseFiles: ${{ env.AAB }}
-          track: internal
+          tracks: internal
           status: ${{ inputs.status }}
           mappingFile: composeApp/build/outputs/mapping/release/mapping.txt
           whatsNewDirectory: ${{ env.WHATS_NEW_DIR }}
 
       - name: Keep the AAB
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: budgethunter-${{ steps.version.outputs.code }}-aab
           path: |

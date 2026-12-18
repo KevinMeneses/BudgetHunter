@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ inputs.branch || github.ref }}
       - name: Setup local.properties
@@ -23,12 +23,12 @@ jobs:
           google_server_client_id: ${{ secrets.GOOGLE_SERVER_CLIENT_ID }}
           revenuecat_android_api_key: ${{ secrets.REVENUECAT_ANDROID_API_KEY }}
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'zulu'
           java-version: '17'
       - name: Setup Gradle
-        uses: gradle/gradle-build-action@v2
+        uses: gradle/actions/setup-gradle@v5
       # Without this every run signs with a freshly generated debug keystore, so each APK has a
       # different SHA-1 that is not registered as an Android OAuth client in Google Cloud and
       # Google sign in fails. The secret must be a debug keystore with AGP's default passwords and
@@ -68,7 +68,7 @@ jobs:
           REF_NAME: ${{ inputs.branch || github.ref_name }}
         run: echo "value=budgethunter-${REF_NAME//\//-}-$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ${{ steps.name.outputs.value }}
           path: composeApp/build/outputs/apk/debug/*.apk

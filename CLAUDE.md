@@ -17,7 +17,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `./gradlew clean` - Clean build artifacts
 
 ### Running the App
-- **Android**: Use Android Studio or `./gradlew :app:installDebug` to install on device/emulator
+- **Android**: Use Android Studio or `./gradlew :composeApp:installDebug` to install on device/emulator. Debug builds
+  are `com.meneses.budgethunter.debug` ("Budget Hunter Debug"), so they install beside the Play build; Google sign
+  in on them needs an Android OAuth client in Google Cloud for that package with the debug SHA-1. Store purchases
+  only work on a build installed from Play (`com.meneses.budgethunter`)
 - Debug builds read `BACKEND_URL` (and optionally `GOOGLE_SERVER_CLIENT_ID` and `REVENUECAT_ANDROID_API_KEY`) from local.properties. There is no AI key in
   the app: every AI call goes through the backend
 
