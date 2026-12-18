@@ -166,6 +166,8 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
+        // The launcher and notification-access name; debug overrides it
+        manifestPlaceholders["appLabel"] = "Budget Hunter"
     }
 
     signingConfigs {
@@ -200,7 +202,6 @@ android {
             manifestPlaceholders["appLabel"] = "Budget Hunter Debug"
         }
         getByName("release") {
-            manifestPlaceholders["appLabel"] = "Budget Hunter"
             signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = true
             isShrinkResources = true
