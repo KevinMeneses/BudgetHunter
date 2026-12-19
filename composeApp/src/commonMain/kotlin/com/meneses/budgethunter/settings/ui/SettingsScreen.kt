@@ -312,8 +312,9 @@ object SettingsScreen {
                 explanation = stringResource(Res.string.sms_disclosure_explanation),
                 confirmText = stringResource(Res.string.sms_disclosure_continue),
                 dismissText = stringResource(Res.string.sms_disclosure_not_now),
+                dismissible = false,
                 onDismiss = { onIntent(SettingsIntent.HideSmsDisclosure) },
-                onOpenSettings = { onIntent(SettingsIntent.AcceptSmsDisclosure) }
+                onConfirm = { onIntent(SettingsIntent.AcceptSmsDisclosure) }
             )
         }
 
@@ -322,7 +323,7 @@ object SettingsScreen {
                 title = stringResource(Res.string.notification_access_title),
                 explanation = stringResource(Res.string.notification_access_explanation),
                 onDismiss = { onIntent(SettingsIntent.HideNotificationAccessDialog) },
-                onOpenSettings = { onIntent(SettingsIntent.OpenNotificationAccessSettings) }
+                onConfirm = { onIntent(SettingsIntent.OpenNotificationAccessSettings) }
             )
         }
 
@@ -331,7 +332,7 @@ object SettingsScreen {
                 title = stringResource(Res.string.app_notifications_off_title),
                 explanation = stringResource(Res.string.app_notifications_off_explanation),
                 onDismiss = { onIntent(SettingsIntent.HideAppNotificationsDialog) },
-                onOpenSettings = { onIntent(SettingsIntent.OpenAppNotificationSettings) }
+                onConfirm = { onIntent(SettingsIntent.OpenAppNotificationSettings) }
             )
         }
 
@@ -340,14 +341,14 @@ object SettingsScreen {
                 title = stringResource(Res.string.notification_reader_stopped_title),
                 explanation = stringResource(Res.string.notification_reader_stopped_explanation),
                 onDismiss = { onIntent(SettingsIntent.HideNotificationReaderStoppedDialog) },
-                onOpenSettings = { onIntent(SettingsIntent.OpenAppInfoToRestartReader) }
+                onConfirm = { onIntent(SettingsIntent.OpenAppInfoToRestartReader) }
             )
         }
 
         if (uiState.isManualPermissionDialogVisible) {
             ManualPermissionDialog(
                 onDismiss = { onIntent(SettingsIntent.HideManualPermissionDialog) },
-                onOpenSettings = { onIntent(SettingsIntent.OpenAppSettings) }
+                onConfirm = { onIntent(SettingsIntent.OpenAppSettings) }
             )
         }
 

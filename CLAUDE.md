@@ -221,10 +221,11 @@ Type-safe navigation using Navigation Compose with serializable route objects. M
   with chips for its channels (`ReadingChannel`: SMS, APP, EMAIL; `BankChannels`), several allowed since a bank may
   send some alerts by one channel and others by another. There are no global switches: the channels are the one
   source of truth, and each channel's permission is asked for when it is picked (SMS: runtime permission; APP and
-  EMAIL: notification access) and warned about in Settings while missing. Before the system's SMS prompt, Settings shows a disclosure
-  (`isSmsDisclosureVisible`: what is read, what is kept and synced, nothing sold) and asks the system only after
-  "Continue": Google Play's prominent disclosure, declared in the SMS permissions form. The app asks only for
-  `RECEIVE_SMS` (movements come through `SmsBroadcastReceiver`; the inbox is never read, so no `READ_SMS`). A bank added gets its defaults (its SMS
+  EMAIL: notification access) and warned about in Settings while missing. Before the system's SMS
+  prompt, Settings shows a disclosure (`isSmsDisclosureVisible`: what is read, what is kept and synced, nothing
+  sold) that only its buttons close, and asks the system only after "Continue": Google Play's prominent
+  disclosure, declared in the SMS permissions form. The app asks only for `RECEIVE_SMS` (movements come through
+  `SmsBroadcastReceiver`; the inbox is never read, so no `READ_SMS`). A bank added gets its defaults (its SMS
   and/or app, never email); one with nothing stored (e.g. brought by the account) is read by those defaults too; one
   can be kept with no channel ("bankId:" stored), read from nothing. Channels live on the device only
   (`PreferencesManager.getBankChannels`); the selection (`selectedBankIds`) is on the account, and so is

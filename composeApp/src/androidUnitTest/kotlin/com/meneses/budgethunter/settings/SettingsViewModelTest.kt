@@ -254,6 +254,29 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `the missing permission warning goes through the SMS disclosure too`() = runTest {
+        every { permissionsManager.hasSmsPermission() } returns false
+        every { permissionsManager.shouldShowSMSPermissionRationale() } returns false
+
+        viewModel.sendIntent(SettingsIntent.RequestSmsPermission)
+
+        verify(exactly = 0) { permissionsManager.requestSmsPermissions(any()) }
+        assertTrue(viewModel.uiState.value.isSmsDisclosureVisible)
+    }
+
+    @Test
+    fun `an SMS permission denied before leads to the app settings, never to the system prompt`() = runTest {
+        every { permissionsManager.hasSmsPermission() } returns false
+        every { permissionsManager.shouldShowSMSPermissionRationale() } returns true
+
+        viewModel.sendIntent(SettingsIntent.RequestSmsPermission)
+
+        verify(exactly = 0) { permissionsManager.requestSmsPermissions(any()) }
+        assertFalse(viewModel.uiState.value.isSmsDisclosureVisible)
+        assertTrue(viewModel.uiState.value.isManualPermissionDialogVisible)
+    }
+
+    @Test
     fun `picking the email channel asks for the notification access`() = runTest {
         every { permissionsManager.hasSmsPermission() } returns true
         every { permissionsManager.hasNotificationListenerAccess() } returns false
