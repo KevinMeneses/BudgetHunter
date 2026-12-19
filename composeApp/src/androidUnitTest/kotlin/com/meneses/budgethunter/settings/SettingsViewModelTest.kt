@@ -277,6 +277,23 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `the system's answer after the SMS disclosure is kept`() = runTest {
+        every { permissionsManager.hasSmsPermission() } returns false
+        every { permissionsManager.shouldShowSMSPermissionRationale() } returns false
+        every { permissionsManager.requestSmsPermissions(any()) } answers { firstArg<(Boolean) -> Unit>()(false) }
+        viewModel.sendIntent(SettingsIntent.AddBank(SupportedBanks.BANCOLOMBIA))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.sendIntent(SettingsIntent.AcceptSmsDisclosure)
+        assertTrue(viewModel.uiState.value.isSmsPermissionMissing)
+
+        every { permissionsManager.requestSmsPermissions(any()) } answers { firstArg<(Boolean) -> Unit>()(true) }
+        viewModel.sendIntent(SettingsIntent.RequestSmsPermission)
+        viewModel.sendIntent(SettingsIntent.AcceptSmsDisclosure)
+        assertFalse(viewModel.uiState.value.isSmsPermissionMissing)
+    }
+
+    @Test
     fun `picking the email channel asks for the notification access`() = runTest {
         every { permissionsManager.hasSmsPermission() } returns true
         every { permissionsManager.hasNotificationListenerAccess() } returns false
