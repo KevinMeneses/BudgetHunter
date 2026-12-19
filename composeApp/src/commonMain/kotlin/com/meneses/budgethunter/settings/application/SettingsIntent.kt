@@ -16,6 +16,10 @@ sealed interface SettingsIntent {
         SettingsIntent
 
     data object RequestSmsPermission : SettingsIntent
+
+    /** The user read what is done with their SMS and goes on to the system's permission prompt. */
+    data object AcceptSmsDisclosure : SettingsIntent
+    data object HideSmsDisclosure : SettingsIntent
     data object OpenNotificationAccessSettings : SettingsIntent
     data object HideNotificationAccessDialog : SettingsIntent
     data object OpenAppNotificationSettings : SettingsIntent

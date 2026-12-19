@@ -219,17 +219,78 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `adding an SMS bank asks for the SMS permission and keeps the account's SMS flag in step`() = runTest {
+    fun `adding an SMS bank explains the SMS use first and keeps the account's SMS flag in step`() = runTest {
         every { permissionsManager.hasSmsPermission() } returns false
         every { permissionsManager.shouldShowSMSPermissionRationale() } returns false
 
         viewModel.sendIntent(SettingsIntent.AddBank(SupportedBanks.BANCOLOMBIA))
         testDispatcher.scheduler.advanceUntilIdle()
 
+        // Google Play's prominent disclosure: nothing is asked of the system before the user goes on
+        verify(exactly = 0) { permissionsManager.requestSmsPermissions(any()) }
+        assertTrue(viewModel.uiState.value.isSmsDisclosureVisible)
+
+        viewModel.sendIntent(SettingsIntent.AcceptSmsDisclosure)
+
         verify { permissionsManager.requestSmsPermissions(any()) }
+        assertFalse(viewModel.uiState.value.isSmsDisclosureVisible)
         coVerify { preferencesManager.setSmsReadingEnabled(true) }
         assertFalse(viewModel.uiState.value.isNotificationAccessDialogVisible)
         assertTrue(viewModel.uiState.value.isSmsPermissionMissing)
+    }
+
+    @Test
+    fun `declining the SMS disclosure asks the system nothing`() = runTest {
+        every { permissionsManager.hasSmsPermission() } returns false
+        every { permissionsManager.shouldShowSMSPermissionRationale() } returns false
+        viewModel.sendIntent(SettingsIntent.AddBank(SupportedBanks.BANCOLOMBIA))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.sendIntent(SettingsIntent.HideSmsDisclosure)
+
+        verify(exactly = 0) { permissionsManager.requestSmsPermissions(any()) }
+        assertFalse(viewModel.uiState.value.isSmsDisclosureVisible)
+        assertTrue(viewModel.uiState.value.isSmsPermissionMissing)
+    }
+
+    @Test
+    fun `the missing permission warning goes through the SMS disclosure too`() = runTest {
+        every { permissionsManager.hasSmsPermission() } returns false
+        every { permissionsManager.shouldShowSMSPermissionRationale() } returns false
+
+        viewModel.sendIntent(SettingsIntent.RequestSmsPermission)
+
+        verify(exactly = 0) { permissionsManager.requestSmsPermissions(any()) }
+        assertTrue(viewModel.uiState.value.isSmsDisclosureVisible)
+    }
+
+    @Test
+    fun `an SMS permission denied before leads to the app settings, never to the system prompt`() = runTest {
+        every { permissionsManager.hasSmsPermission() } returns false
+        every { permissionsManager.shouldShowSMSPermissionRationale() } returns true
+
+        viewModel.sendIntent(SettingsIntent.RequestSmsPermission)
+
+        verify(exactly = 0) { permissionsManager.requestSmsPermissions(any()) }
+        assertFalse(viewModel.uiState.value.isSmsDisclosureVisible)
+        assertTrue(viewModel.uiState.value.isManualPermissionDialogVisible)
+    }
+
+    @Test
+    fun `the system's answer after the SMS disclosure is kept`() = runTest {
+        every { permissionsManager.hasSmsPermission() } returns false
+        every { permissionsManager.shouldShowSMSPermissionRationale() } returns false
+        every { permissionsManager.requestSmsPermissions(any()) } answers { firstArg<(Boolean) -> Unit>()(false) }
+        viewModel.sendIntent(SettingsIntent.AddBank(SupportedBanks.BANCOLOMBIA))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.sendIntent(SettingsIntent.AcceptSmsDisclosure)
+        assertTrue(viewModel.uiState.value.isSmsPermissionMissing)
+
+        every { permissionsManager.requestSmsPermissions(any()) } answers { firstArg<(Boolean) -> Unit>()(true) }
+        viewModel.sendIntent(SettingsIntent.RequestSmsPermission)
+        viewModel.sendIntent(SettingsIntent.AcceptSmsDisclosure)
+        assertFalse(viewModel.uiState.value.isSmsPermissionMissing)
     }
 
     @Test

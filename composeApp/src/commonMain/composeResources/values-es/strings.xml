@@ -130,6 +130,10 @@
     <string name="sms_reading">Lectura de SMS</string>
     <string name="sms_permission_required">Se requiere permiso para leer SMS</string>
     <string name="sms_permission_explanation">Esta función lee mensajes de bancos para crear entradas de presupuesto automáticamente</string>
+    <string name="sms_disclosure_title">Lectura de los SMS de tus bancos</string>
+    <string name="sms_disclosure_explanation">Budget Hunter revisará los SMS que recibas para encontrar los de los bancos que agregues con el canal SMS, y registrará los movimientos que informan (monto, tipo y la primera frase del mensaje) como entradas en tu presupuesto por defecto. Los demás SMS se descartan sin guardarse ni enviarse a ningún lado.\n\nLas entradas se guardan en este dispositivo y, si iniciaste sesión, se sincronizan con tu cuenta para que las veas en tus otros dispositivos. Nada de esto se vende ni se comparte con terceros.\n\nEn la siguiente pantalla Android te pedirá permitir los SMS.</string>
+    <string name="sms_disclosure_continue">Continuar</string>
+    <string name="sms_disclosure_not_now">Ahora no</string>
     <string name="transaction_detected">Transacción detectada</string>
     <string name="transaction_detected_message">Se detectó una transacción por %1$s</string>
     <string name="ignore_transaction">Ignorar</string>

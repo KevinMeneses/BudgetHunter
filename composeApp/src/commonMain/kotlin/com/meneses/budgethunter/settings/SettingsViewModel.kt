@@ -64,6 +64,8 @@ class SettingsViewModel(
             is SettingsIntent.RemoveBank -> removeBank(intent.bank)
             is SettingsIntent.SetBankChannel -> setBankChannel(intent.bank, intent.channel, intent.enabled)
             is SettingsIntent.RequestSmsPermission -> requestSmsPermission()
+            is SettingsIntent.AcceptSmsDisclosure -> acceptSmsDisclosure()
+            is SettingsIntent.HideSmsDisclosure -> _uiState.update { it.copy(isSmsDisclosureVisible = false) }
             is SettingsIntent.OpenNotificationAccessSettings -> openNotificationAccessSettings()
             is SettingsIntent.HideNotificationAccessDialog -> hideNotificationAccessDialog()
             is SettingsIntent.OpenAppNotificationSettings -> openAppNotificationSettings()
@@ -328,9 +330,8 @@ class SettingsViewModel(
     private fun requestSmsPermission() {
         when {
             !permissionsManager.hasSmsPermission() && !permissionsManager.shouldShowSMSPermissionRationale() -> {
-                permissionsManager.requestSmsPermissions { granted ->
-                    _uiState.update { it.copy(hasSmsPermission = granted) }
-                }
+                // The system prompt only comes after the disclosure, and only if the user goes on
+                _uiState.update { it.copy(isSmsDisclosureVisible = true) }
             }
 
             permissionsManager.shouldShowSMSPermissionRationale() -> {
@@ -340,6 +341,13 @@ class SettingsViewModel(
             else -> {
                 _uiState.update { it.copy(hasSmsPermission = true) }
             }
+        }
+    }
+
+    private fun acceptSmsDisclosure() {
+        _uiState.update { it.copy(isSmsDisclosureVisible = false) }
+        permissionsManager.requestSmsPermissions { granted ->
+            _uiState.update { it.copy(hasSmsPermission = granted) }
         }
     }
 

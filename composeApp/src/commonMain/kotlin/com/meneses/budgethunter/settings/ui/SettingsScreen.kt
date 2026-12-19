@@ -102,6 +102,10 @@ import budgethunter.composeapp.generated.resources.privacy_policy_settings_subti
 import budgethunter.composeapp.generated.resources.privacy_policy_settings_title
 import com.meneses.budgethunter.auth.ui.openPrivacyPolicy
 import budgethunter.composeapp.generated.resources.signed_in
+import budgethunter.composeapp.generated.resources.sms_disclosure_continue
+import budgethunter.composeapp.generated.resources.sms_disclosure_explanation
+import budgethunter.composeapp.generated.resources.sms_disclosure_not_now
+import budgethunter.composeapp.generated.resources.sms_disclosure_title
 import budgethunter.composeapp.generated.resources.sms_permission_missing_description
 import budgethunter.composeapp.generated.resources.sms_permission_missing_title
 import budgethunter.composeapp.generated.resources.sms_shortcut_settings_description
@@ -302,12 +306,24 @@ object SettingsScreen {
             )
         }
 
+        if (uiState.isSmsDisclosureVisible) {
+            ManualPermissionDialog(
+                title = stringResource(Res.string.sms_disclosure_title),
+                explanation = stringResource(Res.string.sms_disclosure_explanation),
+                confirmText = stringResource(Res.string.sms_disclosure_continue),
+                dismissText = stringResource(Res.string.sms_disclosure_not_now),
+                dismissible = false,
+                onDismiss = { onIntent(SettingsIntent.HideSmsDisclosure) },
+                onConfirm = { onIntent(SettingsIntent.AcceptSmsDisclosure) }
+            )
+        }
+
         if (uiState.isNotificationAccessDialogVisible) {
             ManualPermissionDialog(
                 title = stringResource(Res.string.notification_access_title),
                 explanation = stringResource(Res.string.notification_access_explanation),
                 onDismiss = { onIntent(SettingsIntent.HideNotificationAccessDialog) },
-                onOpenSettings = { onIntent(SettingsIntent.OpenNotificationAccessSettings) }
+                onConfirm = { onIntent(SettingsIntent.OpenNotificationAccessSettings) }
             )
         }
 
@@ -316,7 +332,7 @@ object SettingsScreen {
                 title = stringResource(Res.string.app_notifications_off_title),
                 explanation = stringResource(Res.string.app_notifications_off_explanation),
                 onDismiss = { onIntent(SettingsIntent.HideAppNotificationsDialog) },
-                onOpenSettings = { onIntent(SettingsIntent.OpenAppNotificationSettings) }
+                onConfirm = { onIntent(SettingsIntent.OpenAppNotificationSettings) }
             )
         }
 
@@ -325,14 +341,14 @@ object SettingsScreen {
                 title = stringResource(Res.string.notification_reader_stopped_title),
                 explanation = stringResource(Res.string.notification_reader_stopped_explanation),
                 onDismiss = { onIntent(SettingsIntent.HideNotificationReaderStoppedDialog) },
-                onOpenSettings = { onIntent(SettingsIntent.OpenAppInfoToRestartReader) }
+                onConfirm = { onIntent(SettingsIntent.OpenAppInfoToRestartReader) }
             )
         }
 
         if (uiState.isManualPermissionDialogVisible) {
             ManualPermissionDialog(
                 onDismiss = { onIntent(SettingsIntent.HideManualPermissionDialog) },
-                onOpenSettings = { onIntent(SettingsIntent.OpenAppSettings) }
+                onConfirm = { onIntent(SettingsIntent.OpenAppSettings) }
             )
         }
 

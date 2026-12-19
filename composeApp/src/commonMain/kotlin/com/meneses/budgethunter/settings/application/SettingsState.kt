@@ -9,6 +9,11 @@ import org.jetbrains.compose.resources.StringResource
 data class SettingsState(
     val defaultBudget: Budget? = null,
     val hasSmsPermission: Boolean = false,
+    /**
+     * Says what is read from the SMS and what is kept, before the system's permission prompt
+     * (Google Play's prominent disclosure for the SMS permission).
+     */
+    val isSmsDisclosureVisible: Boolean = false,
     /** Whether the system lets the app read notifications; granted in the system settings. */
     val hasNotificationListenerAccess: Boolean = false,
     /** Android hands no notification to the listener while the app's own ones are switched off. */
