@@ -14,7 +14,7 @@ enum class ReadingChannel {
 /**
  * Which channels each selected bank is read from: the one source of truth for automatic reading.
  * A bank can tell about some movements by one channel and others by another, so several can be
- * picked; one movement reported by two of them is then registered twice, which Settings warns about.
+ * picked; one movement reported by two of them is registered once, by the first ([RecentMovements]).
  *
  * Kept on the device as "bankId:CHANNEL" strings, with "bankId:" for a bank kept selected but read
  * from no channel. A bank with nothing stored (one that arrived from the account, say) is read by

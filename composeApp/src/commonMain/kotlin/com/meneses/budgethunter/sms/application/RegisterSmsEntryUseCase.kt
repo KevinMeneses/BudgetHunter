@@ -2,12 +2,14 @@ package com.meneses.budgethunter.sms.application
 
 import com.meneses.budgethunter.budgetEntry.data.BudgetEntryRepository
 import com.meneses.budgethunter.budgetEntry.domain.BudgetEntry
+import com.meneses.budgethunter.sms.data.MovementReport
 import com.meneses.budgethunter.sms.data.RegisteredMovements
 import com.meneses.budgethunter.sms.data.SmsMapper
 import com.meneses.budgethunter.sms.domain.BankEmail
 import com.meneses.budgethunter.sms.domain.BankNotification
 import com.meneses.budgethunter.sms.domain.BankSmsConfig
 import com.meneses.budgethunter.sms.domain.MovementFingerprints
+import com.meneses.budgethunter.sms.domain.ReadingChannel
 import com.meneses.budgethunter.sms.domain.SmsParseResult
 import kotlinx.coroutines.CancellationException
 
@@ -23,15 +25,18 @@ class RegisterSmsEntryUseCase(
     private val budgetEntryRepository: BudgetEntryRepository,
     private val registeredMovements: RegisteredMovements
 ) {
-    /** Returns [SmsParseResult.Success] once stored, otherwise the failure that says the most. */
+    /**
+     * Returns [SmsParseResult.Success] once stored, otherwise the failure that says the most, or
+     * [SmsParseResult.Ignored] when another channel of the bank already told about the movement.
+     */
     suspend operator fun invoke(messageBody: String, bankConfigs: Collection<BankSmsConfig>): SmsParseResult {
         var pendingResult: SmsParseResult = SmsParseResult.Ignored
 
         for (bankConfig in candidateConfigs(messageBody, bankConfigs)) {
             val result = smsMapper.smsToBudgetEntry(messageBody, bankConfig)
             if (result is SmsParseResult.Success) {
-                budgetEntryRepository.create(result.entry)
-                return result
+                // An SMS has nothing that tells a copy of it apart: each one is a movement
+                return store(result.entry, bankConfig, ReadingChannel.SMS, fingerprint = null)
             }
             pendingResult = mostRelevant(pendingResult, result)
         }
@@ -53,7 +58,7 @@ class RegisterSmsEntryUseCase(
         notification: BankNotification,
         bankConfig: BankSmsConfig,
         identity: String? = null
-    ): SmsParseResult = register(notification, bankConfig) {
+    ): SmsParseResult = register(notification, bankConfig, ReadingChannel.APP) {
         identity?.let(MovementFingerprints::ofAppNotification)
     }
 
@@ -65,7 +70,7 @@ class RegisterSmsEntryUseCase(
      * [SmsParseResult.Ignored], even if the user deleted its entry since.
      */
     suspend fun registerEmail(email: BankEmail, bankConfig: BankSmsConfig): SmsParseResult =
-        register(email.toNotification(bankConfig), bankConfig) { entry ->
+        register(email.toNotification(bankConfig), bankConfig, ReadingChannel.EMAIL) { entry ->
             // The whole text shown, not just the part the movement was read from: a bank may write
             // the time after the movement's sentence, and it is what tells two equal purchases apart
             val shownText = "${email.subject}\n${email.body}"
@@ -73,12 +78,14 @@ class RegisterSmsEntryUseCase(
         }
 
     /**
-     * Stores the movement [notification] reports. [fingerprintOf] says what identifies it among the
-     * ones registered before ([MovementFingerprints]); null registers it every time it comes.
+     * Stores the movement [notification] reports by [channel]. [fingerprintOf] says what identifies
+     * it among the ones registered before ([MovementFingerprints]); null registers it every time it
+     * comes, unless another channel already told about it.
      */
     private suspend fun register(
         notification: BankNotification,
         bankConfig: BankSmsConfig,
+        channel: ReadingChannel,
         fingerprintOf: (BudgetEntry) -> String?
     ): SmsParseResult {
         val result = smsMapper.smsToBudgetEntry(notification.message, bankConfig)
@@ -88,14 +95,24 @@ class RegisterSmsEntryUseCase(
         val entry = notification.description
             ?.let { result.entry.copy(description = bankConfig.describe(it)) }
             ?: result.entry
-        val fingerprint = fingerprintOf(entry)
-        if (fingerprint == null) {
-            budgetEntryRepository.create(entry)
-            return SmsParseResult.Success(entry)
-        }
+        return store(entry, bankConfig, channel, fingerprintOf(entry))
+    }
+
+    /**
+     * Stores [entry], read by [channel], unless [fingerprint] or another of the bank's channels
+     * says it is already registered ([RegisteredMovements]): then it is [SmsParseResult.Ignored],
+     * whichever told about it first keeps the entry, and the user is told once.
+     */
+    private suspend fun store(
+        entry: BudgetEntry,
+        bankConfig: BankSmsConfig,
+        channel: ReadingChannel,
+        fingerprint: String?
+    ): SmsParseResult {
+        val movement = MovementReport(MovementFingerprints.ofMovement(bankConfig.id, entry), channel)
         // Remembered as soon as the row is stored, before the push, which may wait on the network
         // while the process can be killed: a failure to store lets the next copy try again
-        val registered = registeredMovements.registerOnce(fingerprint) {
+        val registered = registeredMovements.registerOnce(fingerprint, movement) {
             budgetEntryRepository.createLocally(entry)
         }
         if (!registered) return SmsParseResult.Ignored
