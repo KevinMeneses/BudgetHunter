@@ -96,3 +96,11 @@ a new Android OAuth client for Google sign-in, and a new `goog_` key; no code he
   safety form must match the privacy policy (data types, sharing with Google and RevenueCat, retention).
   RevenueCat is configured with `automaticDeviceIdentifierCollectionEnabled(false)` (`AndroidStoreBilling`), so it
   collects no device identifiers for ad attribution and none are declared.
+  - Data safety saved 2026-12-18: 9 data types, none shared. Google (Gemini) and RevenueCat are service providers
+    acting on our behalf, which Play does not count as sharing; this matches section 4 of the privacy policy ("Who we
+    share it with"), and both must change together. Receipt photos and files are declared as processed ephemerally.
+  - In-app disclosure before the SMS prompt, required by the declaration, and `READ_SMS` removed: #104, merged
+    2026-12-18; versionCode 5 with it uploaded to internal testing.
+  - SMS declaration saved 2026-12-23 ("Gestión de fondos por SMS", with a demo video).
+  - Production release prepared 2026-12-23 (1.0.0, versionCode 5, Colombia only); sending it for review is the
+    owner's step.
